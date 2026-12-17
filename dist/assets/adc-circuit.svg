@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="210" viewBox="0 0 640 210">
+<rect width="640" height="210" rx="12" fill="#f3f6f9"/>
+<rect x="319" y="23" width="292" height="168" rx="8" fill="#e5edf5" stroke="#90a5b8" stroke-dasharray="6 5"/>
+<g fill="none" stroke="#354d65" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="107" r="20"/><path d="M55 87V60H109l8-10 13 20 13-20 13 20 13-20 8 10H230l7-1 48-27M295 60H375l8-10 13 20 13-20 13 20 13-20 8 10H505V103M488 103h34M488 116h34M505 116v54H55v-43M488 170h34M493 177h24M499 184h12"/></g><g font-family="sans-serif" fill="#33475c" font-size="15"><text x="40" y="37">Vin</text><text x="105" y="40">Rsource</text><text x="370" y="43">Rswitch</text><text x="517" y="111">Csample</text><text x="321" y="16">ADC 内部</text></g></svg>
