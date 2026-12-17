@@ -3,4 +3,30 @@
 <header class="topbar"><button id="menu" class="icon-btn mobile" aria-label="打开目录">☰</button><a class="brand" href="#home"><span class="logo">··<br>··</span><span>Engineering Notes<small>工程笔记</small></span></a><button class="search-trigger" id="search-open"><span class="search-icon">⌕</span> 搜索笔记、问题、标签 <kbd>Ctrl K</kbd></button><button class="icon-btn" id="theme" aria-label="切换深浅色主题">☾</button></header>
 <div id="overlay"></div><div class="shell"><aside id="sidebar"><div class="side-label">工作台</div><nav id="nav"></nav><div class="side-bottom"><a class="github-profile" href="https://github.com/kelvin-zhong-dev" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 kelvin-zhong-dev 的 GitHub 主页"><span class="git-icon" aria-hidden="true">⑂</span><span>GitHub<small>@kelvin-zhong-dev</small></span></a></div></aside><main id="main"></main><aside id="right"></aside></div>
 <dialog id="search-dialog"><div class="dialog-top"><span>⌕</span><input id="search-input" placeholder="输入关键字，搜索全部内容…" autocomplete="off"><button id="search-close" class="icon-btn" aria-label="关闭搜索">×</button></div><div id="search-results"></div></dialog>
-<script src="app.js"></script></body></html>
+<dialog id="issueEditor" aria-labelledby="editHeading">
+<form id="issueForm">
+<div class="editBar"><strong id="editHeading">新建问题</strong><button type="button" class="plain" id="closeEdit" aria-label="关闭编辑器">×</button></div>
+<div class="editFields">
+<section>
+<label>问题标题<input id="issueTitle" required maxlength="150" placeholder="例如 GD32 I2C 在上电后偶发 NACK"></label>
+<div class="editTools"><select aria-label="记录模板" id="preset"><option value="">选择模板</option><option>固件故障排查</option><option>光链路异常</option><option>快速记录</option><option>空白</option></select><button type="button" id="previewBtn">预览</button></div>
+<label id="bodyLabel">问题描述 · Markdown<textarea id="issueBody" rows="12" required></textarea></label>
+<div class="prose" id="previewBody" hidden></div>
+<label id="dropzone">＋ 添加附件或拖放文件<input type="file" id="pick" multiple hidden><small>支持粘贴截图 · 图片、PPT、PDF、表格、日志等 · 合计 20 MB</small></label>
+<div id="fileList"></div>
+</section>
+<aside>
+<label>状态<select id="issueState"><option value="open">待解决</option><option value="investigating">排查中</option><option value="resolved">已解决</option></select></label>
+<label>优先级<select id="priority"><option>紧急</option><option>高</option><option selected>中</option><option>低</option></select></label>
+<label>分类<input id="category" list="categoryList" required maxlength="80"><datalist id="categoryList"></datalist></label>
+<label>标签<input id="issueTags" placeholder="GD32, I2C, GPIO" maxlength="160"></label>
+<label>列表摘要<textarea id="summaryText" rows="3" maxlength="240" placeholder="一句话描述现象（可选）"></textarea></label>
+<small>本机记录仅保存在当前浏览器。清理站点数据会删除记录和附件。</small>
+</aside></div>
+<div class="editFoot"><span id="editMsg" role="status"></span><button type="button" id="exportMD">导出 Markdown</button><button type="submit" class="primary">保存到本机</button></div>
+</form></dialog>
+<dialog id="publishBox"><form id="publishForm"><h2>发布到公开仓库</h2><p id="publicInfo"></p><p>正文和附件将公开并保留在 Git 历史中。请先移除内部资料、客户信息和密钥。</p>
+<label>GitHub 细粒度令牌<input id="ghAuth" type="password" autocomplete="off" required placeholder="仅限本次提交"></label>
+<small>仅授予 engineering-notes 的 Contents 读写权限。令牌只发送至 api.github.com，网站不保存。<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">创建令牌</a></small>
+<p role="status" id="pubMsg"></p><div class="editFoot"><button type="button" id="cancelPub">取消</button><button class="primary" type="submit">确认公开发布</button></div></form></dialog>
+<script src="app.js"></script><script src="issues.js"></script></body></html>

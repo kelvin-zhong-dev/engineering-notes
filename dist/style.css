@@ -49,3 +49,27 @@
 .github-profile small{margin:1px 0 0;color:var(--muted);font-size:14px;font-weight:400}
 .github-profile .git-icon{display:grid;place-items:center;margin:0;width:32px;height:32px;border-radius:50%;background:var(--active);font-size:22px}
 .github-profile:hover{background:var(--active);text-decoration:none;color:var(--accent)}
+.issueActions,.editBar,.editTools,.editFoot,.editFile{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.issueActions{margin:12px 0 18px}.issueActions small{color:var(--muted)}
+.issueActions button,#issueEditor button,#publishBox button,.newIssue{border:1px solid var(--line);border-radius:8px;font-size:14px;padding:8px 14px;background:var(--panel);color:var(--ink)}
+button.primary,#issueEditor button.primary,#publishBox button.primary,button.newIssue{background:#215bc9;color:white;border:1px solid #215bc9;font-weight:600}
+button.newIssue{width:100%;margin:12px 0}
+#issueEditor{width:min(930px,95vw);max-height:92dvh}
+#issueForm{display:flex;flex-direction:column;max-height:91dvh}
+.editBar,.editFoot{padding:14px 22px;background:var(--side);border-bottom:1px solid var(--line);justify-content:space-between}
+.editBar strong{font-size:20px}.editFoot{border:0;border-top:1px solid var(--line);justify-content:flex-end}
+.editFields{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px;padding:20px 24px;overflow:auto}
+.editFields label,#publishBox label{display:block;font-weight:600;font-size:14px;margin-bottom:12px}
+.editFields :is(input:not([hidden]),textarea,select),#publishBox input{display:block;width:100%;font:400 15px/1.5 system-ui;background:var(--panel);border:1px solid var(--line);padding:9px;border-radius:7px;margin-top:5px;color:var(--ink)}
+.editFields textarea{resize:vertical}.editFields aside{background:var(--side);padding:14px;border-radius:10px;align-self:start}
+.editTools{justify-content:space-between;margin-bottom:8px}.editTools select{width:auto;margin:0}
+#issueBody{font:15px/1.65 Consolas,monospace;min-height:180px}
+#dropzone{border:1px dashed var(--accent);border-radius:9px;background:var(--soft);text-align:center;cursor:pointer;padding:13px;color:var(--accent)}
+#dropzone.over{background:var(--active)}#dropzone small,dialog small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.editFile{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.editFile span{flex:1;min-width:80px}.editFile img{width:42px;height:42px;object-fit:cover;border-radius:6px}
+#editMsg{margin-right:auto;flex:1;color:var(--orange);font-size:14px}
+#previewBody{min-height:220px;padding:12px;border:1px solid var(--line);border-radius:8px;margin:12px 0}
+#publishForm{padding:22px}#publishForm h2{margin-top:0}#pubMsg{color:var(--orange);overflow-wrap:anywhere}
+#main .issueActions button:hover,#issueEditor button:hover,#publishBox button:hover,.newIssue:hover{filter:brightness(.91)}
+@media(max-width:720px){.editFields{grid-template-columns:1fr;padding:14px;gap:10px}.editBar,.editFoot{padding:10px}.editFoot #editMsg:not(:empty){flex-basis:100%}.editFields :is(input,textarea,select){font-size:16px}}

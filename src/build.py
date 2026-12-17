@@ -1,6 +1,6 @@
 from pathlib import Path
 import re, json, shutil, subprocess, html
-import yaml
+import yaml, hashlib
 from urllib.parse import quote
 root=Path(__file__).resolve().parents[1]
 dist=root/'dist'
@@ -42,11 +42,11 @@ for p in sorted((root/'content').rglob('*.md')):
     toc=[{'id':i,'title':re.sub('<[^>]+>','',t),'level':int(l)} for l,i,t in re.findall(r'<h([2-3]) id="([^"]+)">(.*?)</h\1>',rendered,re.S)]
     attachment_dir=root/'attachments'/id
     attachments=[{'name':f.name,'url':quote(f.relative_to(root).as_posix()),'size':f.stat().st_size} for f in sorted(attachment_dir.glob('*')) if f.is_file() and not f.name.startswith('.')]
-    docs.append({**meta,'updated':str(meta['updated']),'id':id,'kind':kind,'html':rendered,'toc':toc,'text':m.group(2),'attachments':attachments})
+    docs.append({**meta,'updated':str(meta['updated']),'id':id,'kind':kind,'html':rendered,'toc':toc,'text':m.group(2),'revision':hashlib.sha1(b'blob '+str(len(p.read_bytes())).encode()+b'\0'+p.read_bytes()).hexdigest(),'attachments':attachments})
 (dist/'docs.json').write_text(json.dumps(docs,ensure_ascii=False))
 for folder in ['assets','attachments']:
     if (dist/folder).exists(): shutil.rmtree(dist/folder)
     shutil.copytree(root/folder,dist/folder)
-for f in ['index.html','app.js','style.css']:
+for f in ['index.html','app.js','issues.js','style.css']:
     shutil.copy2(root/'src'/f,dist/f)
 print('Built',len(docs),'documents')
