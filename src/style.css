@@ -82,3 +82,23 @@ button.primary,#issueEditor button.primary,#publishBox button.primary{background
 @media(max-width:650px){.issuePair{grid-template-columns:1fr;gap:0}}
 
 #clearIssues[hidden]{display:none}#clearIssues{color:var(--accent);background:transparent;border-color:transparent}
+.issueRows.list{display:block;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--panel)}
+.issueRows table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+.issueRows :is(th,td){padding:11px 12px;text-align:left}
+.issueRows th{background:var(--side);font-size:12px}
+.issueRows td{border-top:1px solid var(--line);overflow-wrap:anywhere}
+.issueRows tbody tr:hover{background:var(--soft)}
+.issueRows a{font-weight:600;color:var(--ink)}
+.issueRows a:hover{color:var(--accent)}
+.issueRows :is(th,small,td:nth-child(2),td:last-child){color:var(--muted);font-size:12px}
+.issueRows :is(th,td:last-child){white-space:nowrap}
+.statePicker{color:var(--accent);border:1px solid transparent;background:color-mix(in srgb,currentColor 10%,var(--panel));border-radius:6px;padding:5px 6px;font:600 13px system-ui;cursor:pointer}
+.statePicker option{background:var(--panel);color:var(--ink)}
+.statePicker.resolved{color:var(--green)}.statePicker.open{color:#995209}
+[data-theme=dark] .statePicker.open{color:#ffc474}
+#discardDraft[hidden]{display:none}
+@media(max-width:850px){
+.issueRows :is(table,tbody){display:block}.issueRows thead{display:none}
+.issueRows tr{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--line);padding:9px}
+.issueRows td{padding:4px;border:none}.issueRows td:nth-child(3){grid-area:1/2}.issueRows td:last-child{text-align:right}
+}

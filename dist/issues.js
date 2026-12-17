@@ -36,13 +36,13 @@ async function loadIssues(){
  try{
  db=await new Promise((ok,no)=>{const a=indexedDB.open('engineering-issues',1);a.onupgradeneeded=()=>a.result.createObjectStore('records',{keyPath:'id'});a.onsuccess=()=>ok(a.result);a.onerror=()=>no(a.error)});
  const rows=await new Promise((ok,no)=>{const a=db.transaction('records').objectStore('records').getAll();a.onsuccess=()=>ok(a.result);a.onerror=()=>no(a.error)});
- rows.forEach(d=>{const base=docs.find(x=>x.id===d.id);if(!d.synced||!base||base.revision===d.baseRevision)hydrate(d)})
+ rows.forEach(d=>{if(d.draftKey){drafts.set(d.draftKey,d.data);return}const base=docs.find(x=>x.id===d.id);if(!d.synced||!base||base.revision===d.baseRevision)hydrate(d)})
  }catch{db=null}
 }
-function saveLocal(d){
+function saveLocal(d,remove){
  return new Promise((ok,no)=>{
  if(!db)return no(Error('浏览器存储不可用，请允许站点存储或导出 Markdown。'));
- const tx=db.transaction('records','readwrite');tx.objectStore('records').put(d);
+ const tx=db.transaction('records','readwrite');if(d)tx.objectStore('records').put(d);if(remove)tx.objectStore('records').delete('draft:'+remove);
  tx.oncomplete=()=>ok();tx.onabort=()=>no(Error('保存失败，请检查浏览器剩余空间。'))
  })
 }
@@ -61,7 +61,7 @@ function issueListButton(){
  search.type='search';search.placeholder='搜索标题、项目分类或正文';search.setAttribute('aria-label','搜索问题');search.value=issueQuery;
  search.oninput=()=>{issueQuery=search.value;listing('issues',null,true)};
  search.id='issueSearch';
- const bar=document.createElement('div');bar.className='issueActions';$('#main .filters').before(bar);bar.append(search);addBtn(bar,'＋ 新建问题',()=>openEditor(),'primary')
+ const bar=document.createElement('div');bar.className='issueActions';$('#main .filters').before(bar);bar.append(search);addBtn(bar,drafts.has('new')?'继续新建草稿':'＋ 新建问题',()=>openEditor(),'primary')
 }
 function issueActions(){
  const navBox=$('#nav > details:nth-of-type(2) .nest');
@@ -79,12 +79,15 @@ function issueActions(){
  if(item.synced){const a=document.createElement('a');a.href='https://github.com/'+repo+'/commit/'+item.commit;a.textContent='查看提交';bar.append(a)}
 }
 function openEditor(d){
+ draftKey=d?.id||'new';
+ const recovered=drafts.get(draftKey);
+ d=recovered||d;
  current=d||{id:'issue-'+crypto.randomUUID(),attachments:[]};
- files=current.attachments.map(f=>({...f}));
- $('#editHeading').textContent=d?'编辑问题':'新建问题';
+ files=current.attachments.map(f=>f.blob?{...f,url:URL.createObjectURL(f.blob)}:{...f});
+ $('#editHeading').textContent=draftKey!=='new'?'编辑问题':'新建问题';
  $('#categoryList').innerHTML=[...new Set(docs.filter(x=>x.kind!=='references').map(x=>x.category))].map(x=>'<option value="'+esc(x)+'"></option>').join('');
  for(const [key,value] of Object.entries({issueTitle:d?.title,issueState:d?.status||'open',priority:d?.priority||'中',category:d?.category||'嵌入式开发',issueTags:d?.tags.join(', '),summaryText:d?.description,issueBody:d?.text??issueTemplate}))$('#'+key).value=value||'';
- editor.classList.toggle('creating',!d);$('#editMsg').textContent='';dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
+ editor.classList.toggle('creating',draftKey==='new');$('#editMsg').textContent=recovered?'已恢复本机草稿':'';$('#discardDraft').hidden=!recovered;dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
 }
 function setPreview(on){
  preview=on;$('#bodyLabel').hidden=on;$('#bodyLabel').style.display=on?'none':'block';$('#previewBody').hidden=!on;
@@ -92,13 +95,13 @@ function setPreview(on){
  if(on)$('#previewBody').innerHTML=renderIssue($('#issueBody').value,files,current.id)
 }
 $('#previewBtn').onclick=()=>setPreview(!preview);
-editor.oninput=()=>dirty=true;
-editor.oncancel=e=>{if(dirty&&!confirm('放弃尚未保存的修改？'))e.preventDefault()};
-$('#closeEdit').onclick=()=>{if(!dirty||confirm('放弃尚未保存的修改？'))editor.close()};
+editor.oninput=()=>queueDraft();
+editor.oncancel=e=>{e.preventDefault();closeDraft()};
+$('#closeEdit').onclick=closeDraft;
 window.addEventListener('beforeunload',e=>{if(dirty&&editor.open){e.preventDefault();e.returnValue=''}});
 function fileText(f){return (imageFile(f.name)?'!':'')+'['+f.name.replace(/[\[\]]/g,'')+']('+filePath(current.id,f.name)+')'}
 function insertFile(f){
- setPreview(false);const body=$('#issueBody');body.setRangeText('\n\n'+fileText(f)+'\n\n',body.selectionStart,body.selectionEnd,'end');dirty=true;body.focus()
+ setPreview(false);const body=$('#issueBody');body.setRangeText('\n\n'+fileText(f)+'\n\n',body.selectionStart,body.selectionEnd,'end');queueDraft();body.focus()
 }
 function showFiles(){
  const box=$('#fileList');box.replaceChildren();
@@ -107,7 +110,7 @@ function showFiles(){
  if(imageFile(f.name)){const img=new Image();img.src=f.url;img.alt=f.name;row.append(img)}
  const label=document.createElement('span');label.textContent=f.name+' · '+Math.ceil(f.size/1024)+' KB';row.append(label);
  addBtn(row,'插入正文',()=>insertFile(f));
- if(f.blob&&!f.committed)addBtn(row,'移除',()=>{files.splice(i,1);const b=$('#issueBody');b.value=b.value.replaceAll(fileText(f),'');dirty=true;showFiles();setPreview(preview)});
+ if(f.blob&&!f.committed)addBtn(row,'移除',()=>{files.splice(i,1);const b=$('#issueBody');b.value=b.value.replaceAll(fileText(f),'');queueDraft();showFiles();setPreview(preview)});
  box.append(row)
  })
 }
@@ -118,7 +121,7 @@ function attach(batch,paste=false){
  if(raw.size+files.reduce((n,f)=>n+f.size,0)>20971520){errors.push('附件总量不能超过 20 MB');continue}
  let name=raw.name.replace(/[()]/g,'_'),n=1;while(files.some(f=>f.name===name))name=n+++'-'+raw.name.replace(/[()]/g,'_');
  const blob=raw.slice(0,raw.size,imageFile(name)?'image/'+name.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg'):'application/octet-stream');
- const f={name,size:raw.size,blob,url:URL.createObjectURL(blob)};files.push(f);dirty=true;if(paste)insertFile(f)
+ const f={name,size:raw.size,blob,url:URL.createObjectURL(blob)};files.push(f);queueDraft();if(paste)insertFile(f)
  }
  $('#editMsg').textContent=errors.join('，');showFiles()
 }
@@ -126,9 +129,10 @@ $('#pick').onchange=e=>{attach(e.target.files);e.target.value=''};
 const drop=$('#dropzone');drop.tabIndex=0;drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#pick').click()}};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');attach(e.dataTransfer.files)};
 editor.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.clipboardData.files,true)}};
-function capture(){
+function capture(partial=false){
  const read=k=>$('#'+k).value.trim();
  const d={id:current.id,baseRevision:current.baseRevision??current.revision??null,revision:current.revision||null,title:read('issueTitle'),text:$('#issueBody').value,category:read('category'),status:read('issueState'),priority:read('priority'),tags:[...new Set(read('issueTags').split(/[,，、]/).map(s=>s.trim()).filter(Boolean))],description:read('summaryText'),updated:new Date().toLocaleDateString('sv-SE'),attachments:files};
+ if(partial)return d;
  if(!d.title||!d.category||!d.text.trim())throw Error('请填写标题、分类和正文。');
  if(!d.description)d.description=(d.text.split('\n').find(l=>l.trim()&&!/^[#!\[]/.test(l))||d.title).slice(0,110);
  return d
@@ -139,7 +143,7 @@ function markdown(d){
 }
 $('#exportMD').onclick=()=>{try{const d=capture(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([markdown(d)],{type:'text/markdown'}));a.download=d.id+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);$('#editMsg').textContent='已导出正文，附件需另存。'}catch(e){$('#editMsg').textContent=e.message}};
 $('#issueForm').onsubmit=async e=>{
- e.preventDefault();try{const d=capture();await saveLocal(d);hydrate(d);dirty=false;editor.close();location.hash='doc/'+d.id;route();window.scrollTo(0,0)}catch(err){$('#editMsg').textContent=err.message}
+ e.preventDefault();try{const d=capture();clearTimeout(draftTimer);draftVersion++;await saveLocal(d,draftKey);drafts.delete(draftKey);hydrate(d);dirty=false;editor.close();location.hash='doc/'+d.id;route();window.scrollTo(0,0)}catch(err){$('#editMsg').textContent=err.message}
 };
 function openPublish(d){
  target=d;$('#publicInfo').textContent=repo+' / main · '+d.title+' · '+d.attachments.length+' 个附件';
@@ -183,3 +187,50 @@ $('#publishForm').onsubmit=async e=>{
  }catch(err){$('#pubMsg').textContent=target.synced?'已提交，但未能更新本机状态。':err.message+'。本机记录已保留。'}
  finally{buttons.forEach(b=>b.disabled=false);pub.oncancel=null}
 };
+
+const drafts=new Map();
+let draftKey,draftTimer,draftVersion=0;
+const discard=addBtn($('.editFoot'),'丢弃草稿',async()=>{
+ if(!confirm('删除这份本机草稿和其中未保存的附件？'))return;
+ clearTimeout(draftTimer);draftVersion++;
+ try{await saveLocal(null,draftKey);drafts.delete(draftKey);dirty=false;editor.close();route()}
+ catch(e){$('#editMsg').textContent=e.message}
+});
+discard.id='discardDraft';discard.hidden=true;$('#exportMD').before(discard);
+function queueDraft(){
+ dirty=true;draftVersion++;discard.hidden=false;
+ clearTimeout(draftTimer);draftTimer=setTimeout(writeDraft,450)
+}
+async function writeDraft(){
+ if(!dirty||!editor.open)return true;
+ clearTimeout(draftTimer);
+ const key=draftKey,version=draftVersion,data=capture(true);
+ try{
+  await saveLocal({id:'draft:'+key,draftKey:key,data});
+  if(version!==draftVersion)return false;
+  drafts.set(key,data);dirty=false;$('#editMsg').textContent='草稿已存至本机';return true
+ }catch(e){$('#editMsg').textContent='草稿未保存，请导出或重试。';return false}
+}
+async function closeDraft(){
+ if(await writeDraft()||confirm('草稿未保存，仍要关闭吗？')){editor.close();route()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)writeDraft()});
+function statePicker(d){
+ return '<select class="statePicker '+esc(d.status)+'" data-issue="'+esc(d.id)+'" aria-label="'+esc(d.title)+' 的状态">'+Object.entries(statuses).map(([v,t])=>'<option value="'+v+'" '+(v===d.status?'selected':'')+'>'+t+'</option>').join('')+'</select>'
+}
+function issueTable(rows){
+ if(!rows.length)return list([]);
+ return '<div class="list issueRows"><table><thead><tr><th>问题标题</th><th>项目分类</th><th>状态</th><th>更新日期</th></tr></thead><tbody>'+rows.map(d=>'<tr><td><a href="#doc/'+esc(d.id)+'">'+esc(d.title)+'</a>'+(drafts.has(d.id)?' <small>有草稿</small>':d.local&&!d.synced?' <small>本机</small>':'')+'</td><td>'+esc(d.category.replaceAll('/',' / '))+'</td><td>'+statePicker(d)+'</td><td>'+esc(d.updated)+'</td></tr>').join('')+'</tbody></table></div>'
+}
+$('#main').addEventListener('change',async e=>{
+ const el=e.target;if(!el.matches('.statePicker'))return;
+ const d=docs.find(x=>x.id===el.dataset.issue);if(!d)return;
+ el.disabled=true;
+ const next={...d,local:true,synced:false,baseRevision:d.baseRevision??d.revision,status:el.value,updated:new Date().toLocaleDateString('sv-SE')};
+ try{
+  await saveLocal(next);Object.assign(d,next);
+  const draft=drafts.get(d.id);
+  if(draft){draft.status=d.status;await saveLocal({id:'draft:'+d.id,draftKey:d.id,data:draft})}
+  route()
+ }catch(err){el.value=d.status;el.disabled=false;alert(err.message)}
+});
