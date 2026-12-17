@@ -8,20 +8,20 @@
 <div class="editBar"><strong id="editHeading">新建问题</strong><button type="button" class="plain" id="closeEdit" aria-label="关闭编辑器">×</button></div>
 <div class="editFields">
 <section>
-<label>问题标题<input id="issueTitle" required maxlength="150" placeholder="例如 GD32 I2C 在上电后偶发 NACK"></label>
-<div class="editTools"><select aria-label="记录模板" id="preset"><option value="">选择模板</option><option>固件故障排查</option><option>光链路异常</option><option>快速记录</option><option>空白</option></select><button type="button" id="previewBtn">预览</button></div>
-<label id="bodyLabel">问题描述 · Markdown<textarea id="issueBody" rows="12" required></textarea></label>
+<div class="issuePair"><label>问题标题<input id="issueTitle" required maxlength="150" placeholder="例如 GD32 I2C 在上电后偶发 NACK"></label><label>项目分类<input id="category" list="categoryList" required maxlength="80"><datalist id="categoryList"></datalist></label></div>
+<div class="editTools"><strong>正文 · Markdown</strong><button type="button" id="previewBtn">预览</button></div>
+<label id="bodyLabel"><textarea aria-label="问题正文" id="issueBody" rows="12" required></textarea></label>
 <div class="prose" id="previewBody" hidden></div>
 <label id="dropzone">＋ 添加附件或拖放文件<input type="file" id="pick" multiple hidden><small>支持粘贴截图 · 图片、PPT、PDF、表格、日志等 · 合计 20 MB</small></label>
 <div id="fileList"></div>
-</section>
+<small>本机记录仅保存在当前浏览器。清理站点数据会删除记录和附件。</small></section>
 <aside>
 <label>状态<select id="issueState"><option value="open">待解决</option><option value="investigating">排查中</option><option value="resolved">已解决</option></select></label>
 <label>优先级<select id="priority"><option>紧急</option><option>高</option><option selected>中</option><option>低</option></select></label>
-<label>分类<input id="category" list="categoryList" required maxlength="80"><datalist id="categoryList"></datalist></label>
+
 <label>标签<input id="issueTags" placeholder="GD32, I2C, GPIO" maxlength="160"></label>
 <label>列表摘要<textarea id="summaryText" rows="3" maxlength="240" placeholder="一句话描述现象（可选）"></textarea></label>
-<small>本机记录仅保存在当前浏览器。清理站点数据会删除记录和附件。</small>
+
 </aside></div>
 <div class="editFoot"><span id="editMsg" role="status"></span><button type="button" id="exportMD">导出 Markdown</button><button type="submit" class="primary">保存到本机</button></div>
 </form></dialog>

@@ -1,9 +1,6 @@
 const editor=$('#issueEditor'), pub=$('#publishBox'), repo='kelvin-zhong-dev/engineering-notes';
-const presets=[
- ['问题现象','测试环境与固件版本','复现步骤','预期结果与实测结果','排查过程','根本原因','解决方案','回归验证'],
- ['异常现象','模块型号、交换机与端口配置','复现条件','光功率、Pre-FEC BER 与 FEC 统计','分段排查','根本原因','解决方案与验证'],
- ['现象','已尝试的方法','下一步'],[]
-].map(a=>a.map(t=>'## '+t+'\n\n').join('\n'));
+const issueTemplate='## 问题描述\n\n\n## 解决办法\n\n';
+let issueQuery='';
 let db, current, files, dirty=false, preview=false, target;
 const imageFile=n=>/\.(png|jpe?g|gif|webp)$/i.test(n);
 const filePath=(id,n)=>'attachments/'+id+'/'+encodeURIComponent(n);
@@ -53,10 +50,19 @@ function addBtn(parent,title,fn,cls=''){
  const b=document.createElement('button');b.type='button';b.textContent=title;b.className=cls;b.onclick=fn;parent.append(b);return b
 }
 function issueListButton(){
- const bar=document.createElement('div');bar.className='issueActions';$('#main .filters').before(bar);addBtn(bar,'＋ 新建问题',()=>openEditor(),'primary')
+ const search=document.createElement('input');
+ search.type='search';search.placeholder='搜索标题、项目分类或正文';search.setAttribute('aria-label','搜索问题');search.value=issueQuery;
+ search.oninput=e=>{if(e.isComposing)return;const pos=search.selectionStart;issueQuery=search.value;listing('issues');const next=$('#issueSearch');next.focus();next.setSelectionRange(pos,pos)};search.oncompositionend=()=>search.oninput({});
+ search.id='issueSearch';
+ const bar=document.createElement('div');bar.className='issueActions';$('#main .filters').before(bar);bar.append(search);addBtn(bar,'＋ 新建问题',()=>openEditor(),'primary')
 }
 function issueActions(){
  const navBox=$('#nav > details:nth-of-type(2) .nest');
+ if(navBox){
+ const summary=navBox.previousElementSibling;
+ const link=document.createElement('a');link.href='#issues';link.className='issueJump';
+ link.append(...summary.childNodes);summary.append(link)
+ }
  if(navBox)navBox.prepend(addBtn(navBox,'＋ 新建问题',()=>openEditor(),'newIssue'));
  const item=docs.find(d=>d.kind==='issues'&&location.hash==='#doc/'+d.id);
  if(!item)return;
@@ -71,8 +77,8 @@ function openEditor(d){
  files=current.attachments.map(f=>({...f}));
  $('#editHeading').textContent=d?'编辑问题':'新建问题';
  $('#categoryList').innerHTML=[...new Set(docs.filter(x=>x.kind!=='references').map(x=>x.category))].map(x=>'<option value="'+esc(x)+'"></option>').join('');
- for(const [key,value] of Object.entries({issueTitle:d?.title,issueState:d?.status||'open',priority:d?.priority||'中',category:d?.category||'嵌入式开发',issueTags:d?.tags.join(', '),summaryText:d?.description,issueBody:d?.text??presets[0]}))$('#'+key).value=value||'';
- $('#preset').selectedIndex=d?0:1;$('#editMsg').textContent='';dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
+ for(const [key,value] of Object.entries({issueTitle:d?.title,issueState:d?.status||'open',priority:d?.priority||'中',category:d?.category||'嵌入式开发',issueTags:d?.tags.join(', '),summaryText:d?.description,issueBody:d?.text??issueTemplate}))$('#'+key).value=value||'';
+ editor.classList.toggle('creating',!d);$('#editMsg').textContent='';dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
 }
 function setPreview(on){
  preview=on;$('#bodyLabel').hidden=on;$('#bodyLabel').style.display=on?'none':'block';$('#previewBody').hidden=!on;
@@ -80,11 +86,6 @@ function setPreview(on){
  if(on)$('#previewBody').innerHTML=renderIssue($('#issueBody').value,files,current.id)
 }
 $('#previewBtn').onclick=()=>setPreview(!preview);
-$('#preset').onchange=e=>{
- const i=e.target.selectedIndex-1;if(i<0)return;
- const body=$('#issueBody');if(body.value&&!presets.includes(body.value)&&!confirm('用模板替换当前正文？附件和其他字段会保留。')){e.target.selectedIndex=0;return}
- body.value=presets[i];dirty=true;setPreview(false)
-};
 editor.oninput=()=>dirty=true;
 editor.oncancel=e=>{if(dirty&&!confirm('放弃尚未保存的修改？'))e.preventDefault()};
 $('#closeEdit').onclick=()=>{if(!dirty||confirm('放弃尚未保存的修改？'))editor.close()};

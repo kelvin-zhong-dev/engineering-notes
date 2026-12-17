@@ -73,3 +73,10 @@ button.newIssue{width:100%;margin:12px 0}
 #publishForm{padding:22px}#publishForm h2{margin-top:0}#pubMsg{color:var(--orange);overflow-wrap:anywhere}
 #main .issueActions button:hover,#issueEditor button:hover,#publishBox button:hover,.newIssue:hover{filter:brightness(.91)}
 @media(max-width:720px){.editFields{grid-template-columns:1fr;padding:14px;gap:10px}.editBar,.editFoot{padding:10px}.editFoot #editMsg:not(:empty){flex-basis:100%}.editFields :is(input,textarea,select){font-size:16px}}
+#nav summary .issueJump{flex:1;padding:0;color:inherit;font-weight:inherit;gap:8px}
+#issueEditor.creating .editFields{grid-template-columns:1fr}
+#issueEditor.creating aside{display:none}
+.issuePair{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+.editFields small{color:var(--muted)}
+#issueSearch{flex:1 1 200px;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit}
+@media(max-width:650px){.issuePair{grid-template-columns:1fr;gap:0}}
