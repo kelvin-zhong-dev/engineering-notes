@@ -49,10 +49,17 @@ function saveLocal(d){
 function addBtn(parent,title,fn,cls=''){
  const b=document.createElement('button');b.type='button';b.textContent=title;b.className=cls;b.onclick=fn;parent.append(b);return b
 }
+let issueTag='',issueStatus='all';
 function issueListButton(){
+ issueTag=tagFilter;issueStatus=statusFilter;
+ const reset=addBtn($('#main .filters'),'清除条件',()=>{
+  tagFilter=issueQuery='';statusFilter='all';listing('issues');$('#issueSearch').focus()
+ });
+ reset.id='clearIssues';reset.hidden=!(issueQuery||tagFilter||statusFilter!=='all');
+
  const search=document.createElement('input');
  search.type='search';search.placeholder='搜索标题、项目分类或正文';search.setAttribute('aria-label','搜索问题');search.value=issueQuery;
- search.oninput=e=>{if(e.isComposing)return;const pos=search.selectionStart;issueQuery=search.value;listing('issues');const next=$('#issueSearch');next.focus();next.setSelectionRange(pos,pos)};search.oncompositionend=()=>search.oninput({});
+ search.oninput=()=>{issueQuery=search.value;listing('issues',null,true)};
  search.id='issueSearch';
  const bar=document.createElement('div');bar.className='issueActions';$('#main .filters').before(bar);bar.append(search);addBtn(bar,'＋ 新建问题',()=>openEditor(),'primary')
 }
@@ -63,7 +70,6 @@ function issueActions(){
  const link=document.createElement('a');link.href='#issues';link.className='issueJump';
  link.append(...summary.childNodes);summary.append(link)
  }
- if(navBox)navBox.prepend(addBtn(navBox,'＋ 新建问题',()=>openEditor(),'newIssue'));
  const item=docs.find(d=>d.kind==='issues'&&location.hash==='#doc/'+d.id);
  if(!item)return;
  const bar=document.createElement('div');bar.className='issueActions';$('.doc-top').append(bar);

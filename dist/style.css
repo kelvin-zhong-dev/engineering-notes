@@ -51,9 +51,9 @@
 .github-profile:hover{background:var(--active);text-decoration:none;color:var(--accent)}
 .issueActions,.editBar,.editTools,.editFoot,.editFile{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .issueActions{margin:12px 0 18px}.issueActions small{color:var(--muted)}
-.issueActions button,#issueEditor button,#publishBox button,.newIssue{border:1px solid var(--line);border-radius:8px;font-size:14px;padding:8px 14px;background:var(--panel);color:var(--ink)}
-button.primary,#issueEditor button.primary,#publishBox button.primary,button.newIssue{background:#215bc9;color:white;border:1px solid #215bc9;font-weight:600}
-button.newIssue{width:100%;margin:12px 0}
+.issueActions button,#issueEditor button,#publishBox button{border:1px solid var(--line);border-radius:8px;font-size:14px;padding:8px 14px;background:var(--panel);color:var(--ink)}
+button.primary,#issueEditor button.primary,#publishBox button.primary{background:#215bc9;color:white;border:1px solid #215bc9;font-weight:600}
+
 #issueEditor{width:min(930px,95vw);max-height:92dvh}
 #issueForm{display:flex;flex-direction:column;max-height:91dvh}
 .editBar,.editFoot{padding:14px 22px;background:var(--side);border-bottom:1px solid var(--line);justify-content:space-between}
@@ -71,7 +71,7 @@ button.newIssue{width:100%;margin:12px 0}
 #editMsg{margin-right:auto;flex:1;color:var(--orange);font-size:14px}
 #previewBody{min-height:220px;padding:12px;border:1px solid var(--line);border-radius:8px;margin:12px 0}
 #publishForm{padding:22px}#publishForm h2{margin-top:0}#pubMsg{color:var(--orange);overflow-wrap:anywhere}
-#main .issueActions button:hover,#issueEditor button:hover,#publishBox button:hover,.newIssue:hover{filter:brightness(.91)}
+#main .issueActions button:hover,#issueEditor button:hover,#publishBox button:hover{filter:brightness(.91)}
 @media(max-width:720px){.editFields{grid-template-columns:1fr;padding:14px;gap:10px}.editBar,.editFoot{padding:10px}.editFoot #editMsg:not(:empty){flex-basis:100%}.editFields :is(input,textarea,select){font-size:16px}}
 #nav summary .issueJump{flex:1;padding:0;color:inherit;font-weight:inherit;gap:8px}
 #issueEditor.creating .editFields{grid-template-columns:1fr}
@@ -80,3 +80,5 @@ button.newIssue{width:100%;margin:12px 0}
 .editFields small{color:var(--muted)}
 #issueSearch{flex:1 1 200px;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit}
 @media(max-width:650px){.issuePair{grid-template-columns:1fr;gap:0}}
+
+#clearIssues[hidden]{display:none}#clearIssues{color:var(--accent);background:transparent;border-color:transparent}
