@@ -20,7 +20,7 @@
 <label>优先级<select id="priority"><option>紧急</option><option>高</option><option selected>中</option><option>低</option></select></label>
 
 <label>标签<input id="issueTags" placeholder="GD32, I2C, GPIO" maxlength="160"></label>
-<label>列表摘要<textarea id="summaryText" rows="3" maxlength="240" placeholder="一句话描述现象（可选）"></textarea></label>
+<label>自定义摘要（可选）<textarea id="summaryText" rows="3" maxlength="240" placeholder="留空时自动提取问题描述"></textarea></label><button type="button" id="resetSummary">改用自动摘要</button><small id="summaryHint"></small>
 
 </aside></div>
 <div class="editFoot"><span id="editMsg" role="status"></span><button type="button" id="exportMD">导出 Markdown</button><button type="submit" class="primary">保存到本机</button></div>

@@ -86,8 +86,8 @@ function openEditor(d){
  files=current.attachments.map(f=>f.blob?{...f,url:URL.createObjectURL(f.blob)}:{...f});
  $('#editHeading').textContent=draftKey!=='new'?'编辑问题':'新建问题';
  $('#categoryList').innerHTML=[...new Set(docs.filter(x=>x.kind!=='references').map(x=>x.category))].map(x=>'<option value="'+esc(x)+'"></option>').join('');
- for(const [key,value] of Object.entries({issueTitle:d?.title,issueState:d?.status||'open',priority:d?.priority||'中',category:d?.category||'嵌入式开发',issueTags:d?.tags.join(', '),summaryText:d?.description,issueBody:d?.text??issueTemplate}))$('#'+key).value=value||'';
- editor.classList.toggle('creating',draftKey==='new');$('#editMsg').textContent=recovered?'已恢复本机草稿':'';$('#discardDraft').hidden=!recovered;dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
+ for(const [key,value] of Object.entries({issueTitle:d?.title,issueState:d?.status||'open',priority:d?.priority||'中',category:d?.category||'嵌入式开发',issueTags:d?.tags.join(', '),summaryText:customSummary(d),issueBody:d?.text??issueTemplate}))$('#'+key).value=value||'';
+ updateSummaryHint();editor.classList.toggle('creating',draftKey==='new');$('#editMsg').textContent=recovered?'已恢复本机草稿':'';$('#discardDraft').hidden=!recovered;dirty=false;setPreview(false);showFiles();editor.showModal();$('.editFields').scrollTop=0;$('#issueTitle').focus()
 }
 function setPreview(on){
  preview=on;$('#bodyLabel').hidden=on;$('#bodyLabel').style.display=on?'none':'block';$('#previewBody').hidden=!on;
@@ -95,7 +95,33 @@ function setPreview(on){
  if(on)$('#previewBody').innerHTML=renderIssue($('#issueBody').value,files,current.id)
 }
 $('#previewBtn').onclick=()=>setPreview(!preview);
+
+function customSummary(d){
+ if(!d||d.autoSummary===true)return '';
+ const old=(d.text.split('\n').find(l=>l.trim()&&!/^[#!\[]/.test(l))||d.title).slice(0,110);
+ return d.autoSummary===undefined&&d.description===old?'':d.description
+}
+function issueSummary(d){
+ const lines=d.text.split(/\r?\n/);
+ const start=lines.findIndex(l=>/^#{1,6}\s+问题描述\s*$/.test(l.trim()));
+ for(const raw of lines.slice(start+1)){
+  const line=raw.trim();
+  if(start>=0&&/^#{1,6}\s/.test(line))break;
+  if(!line||/^(#|!|\[|\x60{3})/.test(line))continue;
+  return Array.from(line.replace(/\*\*|\x60/g,'')).slice(0,110).join('')
+ }
+ return d.title
+}
+function updateSummaryHint(){
+ const manual=$('#summaryText').value.trim();
+ $('#resetSummary').hidden=!manual;
+ const hint=$('#summaryHint');
+ hint.style.cssText='display:block;overflow-wrap:anywhere;margin-top:6px';
+ hint.textContent=manual?'自定义摘要不会随正文变化。':'自动摘要 · '+issueSummary({text:$('#issueBody').value,title:$('#issueTitle').value})
+}
+$('#resetSummary').onclick=()=>{$('#summaryText').value='';queueDraft()};
 editor.oninput=()=>queueDraft();
+
 editor.oncancel=e=>{e.preventDefault();closeDraft()};
 $('#closeEdit').onclick=closeDraft;
 window.addEventListener('beforeunload',e=>{if(dirty&&editor.open){e.preventDefault();e.returnValue=''}});
@@ -132,13 +158,14 @@ editor.onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();attach(e.
 function capture(partial=false){
  const read=k=>$('#'+k).value.trim();
  const d={id:current.id,baseRevision:current.baseRevision??current.revision??null,revision:current.revision||null,title:read('issueTitle'),text:$('#issueBody').value,category:read('category'),status:read('issueState'),priority:read('priority'),tags:[...new Set(read('issueTags').split(/[,，、]/).map(s=>s.trim()).filter(Boolean))],description:read('summaryText'),updated:new Date().toLocaleDateString('sv-SE'),attachments:files};
+ d.autoSummary=!d.description;
  if(partial)return d;
  if(!d.title||!d.category||!d.text.trim())throw Error('请填写标题、分类和正文。');
- if(!d.description)d.description=(d.text.split('\n').find(l=>l.trim()&&!/^[#!\[]/.test(l))||d.title).slice(0,110);
+ if(d.autoSummary)d.description=issueSummary(d);
  return d
 }
 function markdown(d){
- const fields=['title','category','tags','status','priority','updated','description'];
+ const fields=['title','category','tags','status','priority','updated','description','autoSummary'];
  return '---\n'+fields.map(k=>k+': '+JSON.stringify(d[k])).join('\n')+'\n---\n'+d.text.trimEnd()+'\n'
 }
 $('#exportMD').onclick=()=>{try{const d=capture(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([markdown(d)],{type:'text/markdown'}));a.download=d.id+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);$('#editMsg').textContent='已导出正文，附件需另存。'}catch(e){$('#editMsg').textContent=e.message}};
@@ -198,6 +225,7 @@ const discard=addBtn($('.editFoot'),'丢弃草稿',async()=>{
 });
 discard.id='discardDraft';discard.hidden=true;$('#exportMD').before(discard);
 function queueDraft(){
+ updateSummaryHint();
  dirty=true;draftVersion++;discard.hidden=false;
  clearTimeout(draftTimer);draftTimer=setTimeout(writeDraft,450)
 }
