@@ -137,3 +137,13 @@ button.primary,#issueEditor button.primary,#publishBox button.primary{background
 #trRows summary:after{grid-area:2/3}
 #trTime{margin-left:0}
 }
+.opCard{border:1px solid var(--line);border-radius:12px;margin:16px 0;overflow:hidden}
+.opHead,.opRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+.opHead{background:var(--side);font-size:16px}
+.opRow{border-top:1px solid var(--line);font-size:15px}
+.opRow:hover{background:var(--soft)}
+.opRow time{flex:none;font:14px ui-monospace,monospace;color:var(--accent)}
+.opCaption{font-size:13px;color:var(--muted)}
+.opRow i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;background:var(--accent)}
+.opRow .opRead{background:var(--green)}
+@media(max-width:500px){.opRow,.opHead{padding:10px;gap:6px}.opRow time{font-size:12px}}

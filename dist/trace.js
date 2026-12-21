@@ -95,7 +95,7 @@ let traceSession;
 function tracePage(){
  const root=$('#main');
  root.innerHTML='<div class="crumb"><a href="#tools">实用工具</a> / Acute MSO · I²C</div><h1>CMIS 通信分析</h1><section id="trace"><div class="trDrop"><input hidden type="file" accept=".csv" id="trFile"><button class="trPrimary" id="trOpen">选择 CSV</button><span id="trName">或拖放 Acute MSO 的 I²C 解码文件</span><button id="trDemo">载入模拟示例</button><button id="trClear" hidden>清除</button></div><p id="trMsg" role="status"></p><div id="trBody"></div></section>';
- $('#right').innerHTML='<div class="right-block"><h4>如何看时间线</h4>关键命令按写入顺序排列。AppSel 是暂存配置，Apply 是提交请求。两者都不能单独证明切换成功。<br><br>展开任意一行可核对原始 CSV。Byte 用十进制，数据和页码用十六进制。L1–L8 为 Bank 内通道。</div><h4>数据范围</h4>仅处理当前浏览器内的文件。清除或刷新页面后释放分析结果。';
+ $('#right').innerHTML='<div class="right-block"><h4>如何看时间线</h4>默认仅看操作与时间差。读数变化不影响流程合并，写入参数不同则分开。AppSel 是暂存配置，Apply 是提交请求。两者都不能单独证明切换成功。<br><br>切到完整记录可核对原始 CSV。Byte 用十进制，数据和页码用十六进制。L1–L8 为 Bank 内通道。</div><h4>数据范围</h4>仅处理当前浏览器内的文件。清除或刷新页面后释放分析结果。';
  const el=id=>root.querySelector('#tr'+id);
  el('Open').onclick=()=>el('File').click();
  el('File').onchange=e=>{load(e.target.files[0]);e.target.value=''};
@@ -124,24 +124,23 @@ function tracePage(){
  const s=traceSession;
  el('Msg').textContent='只在本机解析 · 仅限 Acute MSO 的 I²C 解码 CSV（7 位地址，≤ 32 MB）';
  if(!s){
-  el('Body').innerHTML='<div class="trIntro"><b>从总线记录还原主机操作</b><p>选择文件后，先查看 AppSel、Apply、TxDisable、DPDeinit 和 VDM 冻结请求的顺序。切到完整记录，可核对选页、寄存器轮询和读回值。</p><small>需要 Timestamp、Status、Address(7b)、RW、Data 列。原始 SCL / SDA 电平文件暂不支持。</small></div>';return
+  el('Body').innerHTML='<div class="trIntro"><b>从总线记录还原主机操作</b><p>选择文件后，先查看合并后的操作流程和时间差。切到完整记录，可核对选页、寄存器轮询和读回值。</p><small>需要 Timestamp、Status、Address(7b)、RW、Data 列。原始 SCL / SDA 电平文件暂不支持。</small></div>';return
  }
  el('Name').textContent=s.name;el('Clear').hidden=false;el('Demo').hidden=true;
  const {key,tx}=s,first=tx[0].t;
  const fmt=t=>Number((t/1e6).toFixed(6)).toString();
  const data=x=>x.data.map(traceHex).join(' ');
  const offset=x=>x.offset==null?'?':x.offset+(x.data.length>1?'–'+(x.offset+x.data.length-1):'');
- const metrics=[['控制写入',new Set(key.map(x=>x.line)).size],['完整事务',tx.length],['选页写入',s.selects],['跨度 / s',((tx.at(-1).t-first)/1e9).toFixed(3)]];
- el('Body').innerHTML='<div class="trStats">'+metrics.map(([name,n])=>'<div>'+name+'<b>'+n+'</b></div>').join('')+'</div>'+
- '<p class="trNote">CMIS '+(s.revision||'版本未知')+' · 按 5.3 常用字段解码 0x50。只表示总线请求，不确认模块执行结果。'+(s.tx.some(x=>x.page==='?')?' 部分页码或地址未知，请查完整记录。':'')+'</p>'+
- '<div class="trNote">'+Object.entries(key.reduce((counts,x)=>{const name=x.label;counts[name]=(counts[name]||0)+1;return counts},{})).map(([name,n])=>esc(name)+' × '+n).join('　')+'</div>'+
- '<div class="trBar"><button id="trKey">关键命令</button><button id="trAll">完整记录</button><select id="trTime" aria-label="时间格式"><option>相对时间 / ms</option><option>原始时间</option></select></div>'+
+ el('Body').innerHTML='<div class="trBar"><button id="trFlow">操作流程</button><button id="trKey">关键命令</button><button id="trAll">完整记录</button></div><div id="trOps"></div><div id="trDetail"><div class="trBar"><select id="trTime" aria-label="时间格式"><option>相对时间 / ms</option><option>原始时间</option></select></div>'+
  '<div class="trBar"><input type="search" id="trFind" placeholder="搜索命令、Byte 或数据" aria-label="搜索命令"><select id="trPage" aria-label="筛选页码"></select><select id="trDir" aria-label="读写方向"><option value="">全部方向</option><option>读</option><option>写</option><option>指针</option></select></div>'+
- '<p class="trNote" id="trCount"></p><div id="trRows"></div><div class="trBar"><button id="trPrev">上一页</button><span id="trNum"></span><button id="trNext">下一页</button></div>';
+ '<p class="trNote" id="trCount"></p><div id="trRows"></div><div class="trBar"><button id="trPrev">上一页</button><span id="trNum"></span><button id="trNext">下一页</button></div></div>';
  let full=false,index=0;
  function switchMode(all){
+  const flow=all===null;
+  el('Flow').setAttribute('aria-pressed',String(flow));el('Ops').hidden=!flow;el('Detail').hidden=flow;
   full=all;index=0;
   for(const id of ['Key','All'])el(id).setAttribute('aria-pressed',String((id==='All')===full));
+  if(flow){if(!el('Ops').childElementCount)showFlows(el('Ops'),s);return}
   el('Dir').hidden=!full;el('Dir').value='';el('Find').value='';
   const pages=[...new Set((full?tx:key).map(x=>x.page))].sort();
   el('Page').innerHTML='<option value="">全部页码</option>'+pages.map(p=>'<option>'+p+'</option>').join('');
@@ -165,6 +164,132 @@ function tracePage(){
  for(const id of ['Find','Page','Dir'])el(id).oninput=()=>{index=0;draw()};
  el('Time').onchange=draw;
  for(const [id,d] of [['Prev',-1],['Next',1]])el(id).onclick=()=>{index+=d;draw();el('Count').scrollIntoView({block:'center'})};
- switchMode(false)
+ el('Flow').onclick=()=>switchMode(null);switchMode(null)
 }
 
+// CMIS 5.3: describe fields covered by a read, never infer a returned value or host intent.
+function readAction(x){
+ const a=x.offset,b=a+x.data.length-1;
+ const fields={
+  Lower:[[0,2,'模块标识与版本'],[3,3,'模块状态'],[4,13,'告警标志'],[14,15,'温度'],[16,17,'VCC'],[18,25,'辅助监控'],[85,85,'介质类型'],[86,117,'应用能力'],[126,126,'Bank 选择'],[127,127,'页码']],
+  '00h':[[129,189,'厂商信息'],[190,197,'生产日期']],
+  '10h':[[128,128,'DPDeinit'],[130,130,'TxDisable'],[145,152,'AppSel 暂存配置'],[180,187,'AppSel 暂存配置 1']],
+  '11h':[[128,131,'Data Path 状态'],[154,169,'Tx 光功率'],[170,185,'Tx 偏置电流'],[186,201,'Rx 光功率'],[202,205,'ConfigStatus'],[206,213,'当前 AppSel']],
+  '2Fh':[[144,144,'冻结请求位'],[145,145,'VDM 状态']]
+ };
+ const names=(fields[x.page]||[]).filter(([l,h])=>a<=h&&b>=l).map(f=>f[2]);
+ const page=x.page==='Lower'?'下半页':x.page==='?'?'未知页':x.page;
+ if(a===0&&b===63&&x.page==='Lower')return '读取模块状态、温度、VCC 等';
+ if(names.length)return '读取 '+names.join('、')+(x.data.length>=32?' 等（'+page+'）':'');
+ const pages={'01h':'模块能力','02h':'告警阈值','13h':'诊断控制','14h':'诊断结果','24h':'VDM 监控','25h':'VDM 监控','26h':'VDM 监控','2Ch':'VDM 标志','2Dh':'VDM 告警掩码'};
+ return '读取 '+(pages[x.page]||'寄存器')+'（'+page+' · B'+a+(a===b?'':'–'+b)+'）'
+}
+function operationFlows(s){
+ const fields=new Map();
+ for(const k of s.key){
+  if(!fields.has(k.line))fields.set(k.line,[]);
+  fields.get(k.line).push(k)
+ }
+ const ops=[];
+ for(const x of s.tx){
+  const a=x.offset,cmis=x.addr===80,lower=cmis&&x.page==='Lower';
+  const select=lower&&a===127&&x.data.length===1;
+  const changes=fields.get(x.line)||[];
+  let label=x.label;
+  if(!cmis)label=(x.read?'读取':'写入')+'设备 0x'+traceHex(x.addr)+' · B'+(a??'?');
+  else if(x.read&&a!=null)label=readAction(x);
+  else if(changes.length){
+   const app=changes.filter(k=>k.label.startsWith('AppSel'));
+   const identical=app.length>1&&app.length===changes.length&&app.every(k=>k.data[0]===app[0].data[0]&&k.offset-app[0].offset<8);
+   if(identical){
+    const lane=app[0].offset-(app[0].offset>=180?179:144);
+    label='暂存 '+app[0].label+' · L'+lane+'–'+(lane+app.length-1)+' · DataPathID '+((app[0].data[0]>>1)&7)+' · ExplicitControl '+(app[0].data[0]&1)
+   }else label=changes.map(k=>{
+    if(k.label.startsWith('AppSel'))return '暂存 '+k.label+'（'+k.detail+'）';
+    if(k.label.startsWith('VDM'))return k.label==='VDM Freeze'?'请求冻结 VDM':'请求解除 VDM 冻结';
+    return k.label.startsWith('Apply')?'提交 '+k.label+' · '+k.detail:'设置 '+k.detail
+   }).join('；')
+  }else if(select&&!x.flag)label='切换到 Page '+traceHex(x.data[0])+'h';
+  else if(!x.read&&!x.flag)label=(x.data.length?'写入 ':'设置地址指针 ')+x.page+' · B'+a+(x.data.length?' ← '+x.data.map(traceHex).join(' '):'');
+  const sig=[x.addr,x.page,x.page==='Lower'?'':x.bank,x.kind,a,x.data.length,x.read?'':x.data.join('.'),x.flag].join('/');
+  ops.push({label,sig,t:x.t,read:x.read,pageCheck:select&&x.read,
+   scan:lower&&x.read&&a===0&&x.data.length>=32,
+   vdm:select&&!x.read&&!x.flag&&x.data[0]===47,
+   freeze:changes.some(k=>k.label==='VDM Freeze'),release:changes.some(k=>k.label==='VDM Unfreeze'),
+   status:x.page==='2Fh'&&x.read&&a===145})
+ }
+ // Optional page pointer checks remain in the full trace.
+ const steps=ops.some(o=>!o.pageCheck)?ops.filter(o=>!o.pageCheck):ops;
+ steps.forEach((o,i)=>{o.order=i;o.dt=i?o.t-steps[i-1].t:null});
+ const groups=[],seen=new Map();
+ function add(part,type){
+  if(!part.length)return;
+  const signature=part.map(o=>o.sig).join('|');
+  let g=seen.get(signature);
+  if(!g){g={type,runs:[]};seen.set(signature,g);groups.push(g)}
+  g.runs.push(part)
+ }
+ function segment(part,type){
+  if(type||part.length<2){add(part,type);return}
+  // Repeated transaction sequences, including consecutive single-register polls.
+  let i=0,from=0;
+  while(i<part.length){
+   let width=0;
+   for(let w=1;w<=128&&i+2*w<=part.length;w++){
+    if(part[i].sig!==part[i+w].sig)continue;
+    let n=1;while(n<w&&part[i+n].sig===part[i+w+n].sig)n++;
+    if(n===w){width=w;break}
+   }
+   if(!width){i++;continue}
+   add(part.slice(from,i),'');
+   const pattern=part.slice(i,i+width);
+   while(i+width<=part.length&&pattern.every((o,j)=>o.sig===part[i+j].sig)){
+    add(part.slice(i,i+width),'');i+=width
+   }
+   from=i
+  }
+  add(part.slice(from),'')
+ }
+ let start=0,type='';
+ for(let i=0;i<steps.length;i++){
+  const o=steps[i];
+  if(o.scan||o.vdm&&(steps[i+1]?.freeze||steps[i+2]?.freeze)){
+   segment(steps.slice(start,i),type);start=i;type=o.scan?'常规轮询':'VDM 采集'
+  }
+  if(type==='VDM 采集'&&o.release){
+   if(steps[i+1]?.status)i++;
+   add(steps.slice(start,i+1),type);start=i+1;type=''
+  }
+ }
+ segment(steps.slice(start),type);
+ return groups
+}
+function showFlows(box,s,all=false){
+ const groups=operationFlows(s);
+ const elapsed=ns=>ns==null?'—':Number((ns/1e6).toFixed(6))+' ms';
+ box.innerHTML='<p class="trNote">间隔按相邻可见操作的起点计算。单独回读页码已省略。选择轮次可查看该次实际间隔。</p>';
+ const toggle=document.createElement('button');
+ toggle.textContent=all?'合并重复流程':'按时间展开全部操作';
+ toggle.onclick=()=>showFlows(box,s,!all);box.prepend(toggle);
+ const visible=all?[{type:'全部操作',runs:[groups.flatMap(g=>g.runs).flat().sort((a,b)=>a.order-b.order)]}]:groups;
+ for(const [index,g] of visible.entries()){
+  const card=document.createElement('section');card.className='opCard';
+  const title=g.type||(g.runs.length>1?'重复操作':'操作序列');
+  card.innerHTML='<div class="opHead"><strong>'+title+(visible.length>1?' '+(index+1):'')+'</strong><select aria-label="选择流程 '+(index+1)+' 的轮次"></select></div><div class="opList"></div>';
+  const select=card.querySelector('select'),list=card.querySelector('.opList');
+  select.hidden=g.runs.length===1;
+  select.innerHTML=g.runs.map((_,i)=>'<option>第 '+(i+1)+' / '+g.runs.length+' 轮</option>').join('');
+  function render(){
+   const run=g.runs[select.selectedIndex];let shown=0;
+   list.innerHTML='<div class="opRow opCaption"><span>交换机操作</span><span>距上一步</span></div>';
+   function more(){
+    const end=Math.min(run.length,shown+80);
+    list.insertAdjacentHTML('beforeend',run.slice(shown,end).map(o=>'<div class="opRow"><span><i class="'+(o.read?'opRead':'opWrite')+'"></i>'+esc(o.label)+'</span><time>'+elapsed(o.dt)+'</time></div>').join(''));
+    shown=end;
+    if(shown<run.length){const b=document.createElement('button');b.textContent='继续展开';b.onclick=()=>{b.remove();more()};list.append(b)}
+   }
+   more()
+  }
+  select.onchange=render;render();box.append(card)
+ }
+}
