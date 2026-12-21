@@ -32,7 +32,7 @@ function i2cTransactions(rows){
   const pair=pointer&&!a.flag&&b?.read&&b.addr===a.addr&&b.status==='Repeat Start';
   if(pair)i++;
   const end=pair?b:a;
-  out.push({...a,read:end.read,offset:a.read?null:a.bytes[0],data:end.read?end.bytes:a.bytes.slice(1),
+  out.push({...a,paired:!!pair,read:end.read,offset:a.read?null:a.bytes[0],data:end.read?end.bytes:a.bytes.slice(1),
    raw:pair?a.raw+'\n'+b.raw:a.raw,source:pair?a.line+'–'+b.line:String(a.line)})
  }
  return out
@@ -95,7 +95,7 @@ let traceSession;
 function tracePage(){
  const root=$('#main');
  root.innerHTML='<div class="crumb"><a href="#tools">实用工具</a> / Acute MSO · I²C</div><h1>CMIS 通信分析</h1><section id="trace"><div class="trDrop"><input hidden type="file" accept=".csv" id="trFile"><button class="trPrimary" id="trOpen">选择 CSV</button><span id="trName">或拖放 Acute MSO 的 I²C 解码文件</span><button id="trDemo">载入模拟示例</button><button id="trClear" hidden>清除</button></div><p id="trMsg" role="status"></p><div id="trBody"></div></section>';
- $('#right').innerHTML='<div class="right-block"><h4>如何看时间线</h4>默认仅看操作与时间差。读数变化不影响流程合并，写入参数不同则分开。AppSel 是暂存配置，Apply 是提交请求。两者都不能单独证明切换成功。<br><br>切到完整记录可核对原始 CSV。Byte 用十进制，数据和页码用十六进制。L1–L8 为 Bank 内通道。</div><h4>数据范围</h4>仅处理当前浏览器内的文件。清除或刷新页面后释放分析结果。';
+ $('#right').innerHTML='<div class="right-block"><h4>如何看时间线</h4>默认仅看操作与时间差。读数变化不影响流程合并，写入参数不同则分开。AppSel 是暂存配置，Apply 是提交请求。两者都不能单独证明切换成功。<br><br>展开操作可查看 7 位地址、偏移和读写步骤。切到完整记录可核对原始 CSV。Byte 用十进制，数据和页码用十六进制。L1–L8 为 Bank 内通道。</div><h4>数据范围</h4>仅处理当前浏览器内的文件。清除或刷新页面后释放分析结果。';
  const el=id=>root.querySelector('#tr'+id);
  el('Open').onclick=()=>el('File').click();
  el('File').onchange=e=>{load(e.target.files[0]);e.target.value=''};
@@ -127,30 +127,30 @@ function tracePage(){
   el('Body').innerHTML='<div class="trIntro"><b>从总线记录还原主机操作</b><p>选择文件后，先查看合并后的操作流程和时间差。切到完整记录，可核对选页、寄存器轮询和读回值。</p><small>需要 Timestamp、Status、Address(7b)、RW、Data 列。原始 SCL / SDA 电平文件暂不支持。</small></div>';return
  }
  el('Name').textContent=s.name;el('Clear').hidden=false;el('Demo').hidden=true;
- const {key,tx}=s,first=tx[0].t;
+ const {tx}=s,first=tx[0].t;
  const fmt=t=>Number((t/1e6).toFixed(6)).toString();
  const data=x=>x.data.map(traceHex).join(' ');
  const offset=x=>x.offset==null?'?':x.offset+(x.data.length>1?'–'+(x.offset+x.data.length-1):'');
- el('Body').innerHTML='<div class="trBar"><button id="trFlow">操作流程</button><button id="trKey">关键命令</button><button id="trAll">完整记录</button></div><div id="trOps"></div><div id="trDetail"><div class="trBar"><select id="trTime" aria-label="时间格式"><option>相对时间 / ms</option><option>原始时间</option></select></div>'+
+ el('Body').innerHTML='<div class="trBar"><button id="trFlow">操作流程</button><button id="trAll">完整记录</button></div><div id="trOps"></div><div id="trDetail"><div class="trBar"><select id="trTime" aria-label="时间格式"><option>相对时间 / ms</option><option>原始时间</option></select></div>'+
  '<div class="trBar"><input type="search" id="trFind" placeholder="搜索命令、Byte 或数据" aria-label="搜索命令"><select id="trPage" aria-label="筛选页码"></select><select id="trDir" aria-label="读写方向"><option value="">全部方向</option><option>读</option><option>写</option><option>指针</option></select></div>'+
  '<p class="trNote" id="trCount"></p><div id="trRows"></div><div class="trBar"><button id="trPrev">上一页</button><span id="trNum"></span><button id="trNext">下一页</button></div></div>';
- let full=false,index=0;
+ let index=0;
  function switchMode(all){
   const flow=all===null;
   el('Flow').setAttribute('aria-pressed',String(flow));el('Ops').hidden=!flow;el('Detail').hidden=flow;
-  full=all;index=0;
-  for(const id of ['Key','All'])el(id).setAttribute('aria-pressed',String((id==='All')===full));
+  index=0;
+  el('All').setAttribute('aria-pressed',String(!flow));
   if(flow){if(!el('Ops').childElementCount)showFlows(el('Ops'),s);return}
-  el('Dir').hidden=!full;el('Dir').value='';el('Find').value='';
-  const pages=[...new Set((full?tx:key).map(x=>x.page))].sort();
+  el('Dir').value='';el('Find').value='';
+  const pages=[...new Set(tx.map(x=>x.page))].sort();
   el('Page').innerHTML='<option value="">全部页码</option>'+pages.map(p=>'<option>'+p+'</option>').join('');
   draw()
  }
  function draw(){
   const q=el('Find').value.trim().toLowerCase(),p=el('Page').value,r=el('Dir').value;
-  const list=(full?tx:key).filter(x=>(!p||p===x.page)&&(!r||r===x.kind)&&(!q||(/^\d+$/.test(q)&&x.offset!=null&&+q>=x.offset&&+q<x.offset+x.data.length)||[x.label,x.detail,offset(x),data(x),x.time].join(' ').toLowerCase().includes(q)));
+  const list=tx.filter(x=>(!p||p===x.page)&&(!r||r===x.kind)&&(!q||(/^\d+$/.test(q)&&x.offset!=null&&+q>=x.offset&&+q<x.offset+x.data.length)||[x.label,x.detail,offset(x),data(x),x.time].join(' ').toLowerCase().includes(q)));
   const pages=Math.max(1,Math.ceil(list.length/50));
-  el('Count').textContent=list.length+(full?' 条事务':' 个控制字段')+' · Δ 为与上一条可见记录的起始时间差（ms）';
+  el('Count').textContent=list.length+' 条事务'+' · Δ 为与上一条可见记录的起始时间差（ms）';
   el('Num').textContent=(index+1)+' / '+pages;el('Prev').disabled=!index;el('Next').disabled=index+1>=pages;
   el('Rows').innerHTML=list.slice(index*50,index*50+50).map((x,j)=>{
    const prev=list[index*50+j-1],v=data(x),source=x.origin||x;
@@ -158,9 +158,9 @@ function tracePage(){
     '<span class="trTag tr'+x.kind+'">'+x.kind+'</span><span><strong>'+esc(x.label)+'</strong><small>'+esc(x.detail||'')+'</small></span>'+
     '<span class="trByte">'+x.page+' · B'+offset(x)+'<small>'+v.slice(0,23)+(v.length>23?' …':'')+'</small></span></summary>'+
     '<div class="trRaw">CSV 第 '+x.source+' 行 · '+esc(x.time)+' · 地址 0x'+traceHex(x.addr)+' · Bank '+traceHex(x.bank)+' · 起始 Byte '+offset(source)+'<pre>'+esc(x.raw)+'</pre></div></details>'
-  }).join('')||'<div class="empty">'+(!full&&!key.length?'未识别到支持的控制写入，请查看完整记录。':'没有符合条件的操作。')+'</div>'
+  }).join('')||'<div class="empty">'+'没有符合条件的操作。'+'</div>'
  }
- el('Key').onclick=()=>switchMode(false);el('All').onclick=()=>switchMode(true);
+el('All').onclick=()=>switchMode(true);
  for(const id of ['Find','Page','Dir'])el(id).oninput=()=>{index=0;draw()};
  el('Time').onchange=draw;
  for(const [id,d] of [['Prev',-1],['Next',1]])el(id).onclick=()=>{index+=d;draw();el('Count').scrollIntoView({block:'center'})};
@@ -212,7 +212,7 @@ function operationFlows(s){
   }else if(select&&!x.flag)label='切换到 Page '+traceHex(x.data[0])+'h';
   else if(!x.read&&!x.flag)label=(x.data.length?'写入 ':'设置地址指针 ')+x.page+' · B'+a+(x.data.length?' ← '+x.data.map(traceHex).join(' '):'');
   const sig=[x.addr,x.page,x.page==='Lower'?'':x.bank,x.kind,a,x.data.length,x.read?'':x.data.join('.'),x.flag].join('/');
-  ops.push({label,sig,t:x.t,read:x.read,pageCheck:select&&x.read,
+  ops.push({transaction:x,label,sig,t:x.t,read:x.read,pageCheck:select&&x.read,
    scan:lower&&x.read&&a===0&&x.data.length>=32,
    vdm:select&&!x.read&&!x.flag&&x.data[0]===47,
    freeze:changes.some(k=>k.label==='VDM Freeze'),release:changes.some(k=>k.label==='VDM Unfreeze'),
@@ -269,11 +269,28 @@ function flowTimeline(groups){
   .sort((a,b)=>a.start.order-b.start.order)
   .map((event,i,events)=>({...event,gap:i?event.start.t-events[i-1].start.t:null}))
 }
+function busSteps(x){
+ const address='0x'+traceHex(x.addr);
+ const steps=[[x.status==='Repeat Start'?'Repeated START':'START','']];
+ if(!x.read||x.paired){
+  steps.push(['Write Slave Address',address],['Write Byte Offset','0x'+traceHex(x.offset)]);
+  if(!x.read&&x.data.length)steps.push(['Write Data',x.data.map(v=>'0x'+traceHex(v)).join(' ')]);
+ }
+ if(x.read){
+  if(x.paired)steps.push(['Repeated START','']);
+  steps.push(['Read Slave Address',address],['Read Data',x.data.length+(x.data.length===1?' Byte':' Bytes')]);
+ }
+ return steps
+}
+function busOperation(o,elapsed){
+ const steps=busSteps(o.transaction).map(([action,arg])=>'<li><span>'+action+'</span><code>'+arg+'</code></li>').join('');
+ return '<details class="busOp"><summary class="opRow"><span><i class="'+(o.read?'opRead':'opWrite')+'"></i>'+esc(o.label)+'</span><time>'+elapsed(o.dt)+'</time></summary><ol>'+steps+'</ol></details>'
+}
 function showFlows(box,s,all=false,active=0){
  const groups=operationFlows(s);
  const elapsed=ns=>ns==null?'—':Number((ns/1e6).toFixed(6))+' ms';
  const events=flowTimeline(groups),cards=[],railTitle=g=>g.type||(g.runs.length>1?'重复操作':'操作序列');
- box.innerHTML='<section class="flowTop"><div class="flowHead"><strong>整体执行时间线</strong><button aria-label="上一次流程">←</button><button aria-label="下一次流程">→</button></div><p class="trNote">按实际顺序排列，间隔从上一次流程开始算起。点击查看该轮步骤。</p><div class="flowRail"></div></section><div class="flowTools"><span class="trNote">步骤间隔按相邻操作起点计算，已省略单独回读页码。</span></div>';
+ box.innerHTML='<section class="flowTop"><div class="flowHead"><strong>整体执行时间线</strong><button aria-label="上一次流程">←</button><button aria-label="下一次流程">→</button></div><p class="trNote">按实际顺序排列，间隔从上一次流程开始算起。点击查看该轮步骤。</p><div class="flowRail"></div></section><div class="flowTools"><span class="trNote">点击操作查看 I²C 步骤。间隔按相邻操作起点计算，省略单独回读页码。</span></div>';
  const rail=box.querySelector('.flowRail'),[back,next]=box.querySelectorAll('.flowHead button');
  const gap=t=>t===null?'起点':t>=1e9?'+'+Number((t/1e9).toFixed(6))+' s':'+'+elapsed(t);
  rail.innerHTML=events.map(({group,round,gap:t},i)=>'<button class="flowNode" data-tone="'+group%4+'"><span>'+railTitle(groups[group])+' · 第 '+(round+1)+' 轮</span><time>'+gap(t)+'</time></button>').join('');
@@ -310,7 +327,7 @@ function showFlows(box,s,all=false,active=0){
    list.innerHTML='<div class="opRow opCaption"><span>交换机操作</span><span>距上一步</span></div>';
    function more(){
     const end=Math.min(run.length,shown+80);
-    list.insertAdjacentHTML('beforeend',run.slice(shown,end).map(o=>'<div class="opRow"><span><i class="'+(o.read?'opRead':'opWrite')+'"></i>'+esc(o.label)+'</span><time>'+elapsed(o.dt)+'</time></div>').join(''));
+    list.insertAdjacentHTML('beforeend',run.slice(shown,end).map(o=>busOperation(o,elapsed)).join(''));
     shown=end;
     if(shown<run.length){const b=document.createElement('button');b.textContent='继续展开';b.onclick=()=>{b.remove();more()};list.append(b)}
    }

@@ -161,3 +161,14 @@ button.primary,#issueEditor button.primary,#publishBox button.primary{background
 #trace .flowNode time{display:block;color:var(--mark);font-variant-numeric:tabular-nums;margin-top:5px}
 .flowChosen .opHead{background:var(--active)}
 .opHead{flex-wrap:wrap}
+.busOp summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px}
+.busOp summary::-webkit-details-marker{display:none}
+.busOp summary:before{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg);justify-self:center}
+.busOp[open] summary:before{transform:rotate(45deg)}
+.busOp[open] summary{background:var(--active)}
+.busOp ol{margin:0;background:var(--side);padding:10px 20px 12px 58px;font-size:14px}
+.busOp li{padding:5px 0 5px 6px}
+.busOp li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.busOp li span{display:inline-block;min-width:12em}
+.busOp li code{font:600 14px ui-monospace,monospace;color:var(--accent);overflow-wrap:anywhere;white-space:normal}
+@media(max-width:500px){.busOp ol{padding-left:34px}.busOp li span{min-width:0;margin-right:10px}.busOp summary{gap:5px}}
