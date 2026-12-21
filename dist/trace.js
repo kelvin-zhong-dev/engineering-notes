@@ -264,18 +264,44 @@ function operationFlows(s){
  segment(steps.slice(start),type);
  return groups
 }
-function showFlows(box,s,all=false){
+function flowTimeline(groups){
+ return groups.flatMap((g,group)=>g.runs.map((run,round)=>({group,round,start:run[0]})))
+  .sort((a,b)=>a.start.order-b.start.order)
+  .map((event,i,events)=>({...event,gap:i?event.start.t-events[i-1].start.t:null}))
+}
+function showFlows(box,s,all=false,active=0){
  const groups=operationFlows(s);
  const elapsed=ns=>ns==null?'—':Number((ns/1e6).toFixed(6))+' ms';
- box.innerHTML='<p class="trNote">间隔按相邻可见操作的起点计算。单独回读页码已省略。选择轮次可查看该次实际间隔。</p>';
+ const events=flowTimeline(groups),cards=[],railTitle=g=>g.type||(g.runs.length>1?'重复操作':'操作序列');
+ box.innerHTML='<section class="flowTop"><div class="flowHead"><strong>整体执行时间线</strong><button aria-label="上一次流程">←</button><button aria-label="下一次流程">→</button></div><p class="trNote">按实际顺序排列，间隔从上一次流程开始算起。点击查看该轮步骤。</p><div class="flowRail"></div></section><div class="flowTools"><span class="trNote">步骤间隔按相邻操作起点计算，已省略单独回读页码。</span></div>';
+ const rail=box.querySelector('.flowRail'),[back,next]=box.querySelectorAll('.flowHead button');
+ const gap=t=>t===null?'起点':t>=1e9?'+'+Number((t/1e9).toFixed(6))+' s':'+'+elapsed(t);
+ rail.innerHTML=events.map(({group,round,gap:t},i)=>'<button class="flowNode" data-tone="'+group%4+'"><span>'+railTitle(groups[group])+' · 第 '+(round+1)+' 轮</span><time>'+gap(t)+'</time></button>').join('');
  const toggle=document.createElement('button');
  toggle.textContent=all?'合并重复流程':'按时间展开全部操作';
- toggle.onclick=()=>showFlows(box,s,!all);box.prepend(toggle);
+ toggle.onclick=()=>showFlows(box,s,!all,active);box.querySelector('.flowTools').append(toggle);
+ function choose(i,jump=true){
+  if(!events[i])return;
+  if(all&&jump){showFlows(box,s,false,i);return}
+  rail.children[active]?.removeAttribute('aria-current');
+  active=i;
+  const node=rail.children[i];
+  node.setAttribute('aria-current','step');
+  rail.scrollLeft=node.offsetLeft-(rail.clientWidth-node.offsetWidth)/2;
+  back.disabled=i===0;next.disabled=i===events.length-1;
+  if(all)return;
+  const {group,round}=events[i],target=cards[group];
+  target.select.selectedIndex=round;target.render();
+  for(const c of cards)c.card.classList.toggle('flowChosen',c===target);
+  if(jump||i)box.querySelector('.flowTools').after(target.card)
+ }
+ rail.onclick=e=>{const b=e.target.closest('button');if(b)choose(Array.prototype.indexOf.call(rail.children,b))};
+ back.onclick=()=>choose(active-1);next.onclick=()=>choose(active+1);
  const visible=all?[{type:'全部操作',runs:[groups.flatMap(g=>g.runs).flat().sort((a,b)=>a.order-b.order)]}]:groups;
  for(const [index,g] of visible.entries()){
   const card=document.createElement('section');card.className='opCard';
   const title=g.type||(g.runs.length>1?'重复操作':'操作序列');
-  card.innerHTML='<div class="opHead"><strong>'+title+(visible.length>1?' '+(index+1):'')+'</strong><select aria-label="选择流程 '+(index+1)+' 的轮次"></select></div><div class="opList"></div>';
+  card.innerHTML='<div class="opHead"><strong>'+title+(all?'':'（共 '+g.runs.length+' 次）')+'</strong><select aria-label="选择流程 '+(index+1)+' 的轮次"></select></div><div class="opList"></div>';
   const select=card.querySelector('select'),list=card.querySelector('.opList');
   select.hidden=g.runs.length===1;
   select.innerHTML=g.runs.map((_,i)=>'<option>第 '+(i+1)+' / '+g.runs.length+' 轮</option>').join('');
@@ -290,6 +316,10 @@ function showFlows(box,s,all=false){
    }
    more()
   }
-  select.onchange=render;render();box.append(card)
+  cards.push({card,select,render});
+  select.onchange=()=>choose(events.findIndex(e=>e.group===index&&e.round===select.selectedIndex));
+  render();box.append(card)
  }
+ choose(active,false)
+
 }

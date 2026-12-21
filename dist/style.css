@@ -147,3 +147,17 @@ button.primary,#issueEditor button.primary,#publishBox button.primary{background
 .opRow i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;background:var(--accent)}
 .opRow .opRead{background:var(--green)}
 @media(max-width:500px){.opRow,.opHead{padding:10px;gap:6px}.opRow time{font-size:12px}}
+.flowTop{border:1px solid var(--line);padding:15px;border-radius:12px;margin-bottom:14px}
+.flowHead,.flowTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flowHead strong{margin-right:auto;font-size:16px}
+.flowTools{justify-content:space-between}
+.flowRail{position:relative;display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x proximity}
+#trace .flowNode{--mark:var(--accent);position:relative;flex:none;scroll-snap-align:center;text-align:left;padding:10px 13px;border-top:3px solid var(--mark)}
+#trace .flowNode[data-tone="1"]{--mark:var(--green)}
+#trace .flowNode[data-tone="2"]{--mark:var(--purple,var(--accent))}
+#trace .flowNode[data-tone="3"]{--mark:var(--orange,var(--accent))}
+#trace .flowNode:not(:last-child):after{content:"";position:absolute;right:-15px;top:50%;width:14px;height:1px;background:var(--line)}
+#trace .flowNode[aria-current]{background:color-mix(in srgb,var(--mark) 10%,var(--panel));border-color:var(--mark);font-weight:650}
+#trace .flowNode time{display:block;color:var(--mark);font-variant-numeric:tabular-nums;margin-top:5px}
+.flowChosen .opHead{background:var(--active)}
+.opHead{flex-wrap:wrap}
