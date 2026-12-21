@@ -47,6 +47,6 @@ for p in sorted((root/'content').rglob('*.md')):
 for folder in ['assets','attachments']:
     if (dist/folder).exists(): shutil.rmtree(dist/folder)
     shutil.copytree(root/folder,dist/folder)
-for f in ['index.html','app.js','issues.js','style.css']:
+for f in ['index.html','app.js','issues.js','trace.js','style.css']:
     shutil.copy2(root/'src'/f,dist/f)
 print('Built',len(docs),'documents')

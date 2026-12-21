@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 let docs=[],statusFilter='all',tagFilter='',lastRoute='';
 const labels={notes:'学习笔记',issues:'问题记录',references:'参考资料'}, statuses={resolved:'已解决',investigating:'排查中',open:'待解决'};
-const tools=[['adc','ADC 采样时间计算器','采样周期与 RC 建立时间','◉'],['power','光功率转换工具','dBm 与 mW','◈']];
+const tools=[['cmis','CMIS 通信分析','Acute MSO · I²C 命令时间线','≋'],['adc','ADC 采样时间计算器','采样周期与 RC 建立时间','◉'],['power','光功率转换工具','dBm 与 mW','◈']];
 const tags=d=>'<div class="tags">'+d.tags.map(t=>'<a class="tag" href="#tag/'+encodeURIComponent(t)+'">'+esc(t)+'</a>').join('')+'</div>';
 const status=d=>d.local?'<span class="status">'+(d.synced?'已提交':'本机')+' · '+esc(statuses[d.status])+'</span>':d.status?'<span class="status '+esc(d.status)+'">'+(statuses[d.status]||esc(d.status))+'</span>':'';
 const ordered=arr=>[...arr].sort((a,b)=>b.updated.localeCompare(a.updated));
@@ -24,7 +24,7 @@ const toolCards=()=>'<div class="tool-grid">'+tools.map(t=>'<a href="#tool/'+t[0
 const field=(id,label,value,type='number')=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value)+'" '+(type==='number'?'step="any"':'')+'></div>';
 const select=(id,label,options)=>'<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+options.map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select></div>';
 function toolsPage(){ $('#main').innerHTML='<div class="crumb"><a href="#home">首页</a> / 实用工具</div><h1>实用工具</h1><p class="muted">常用工程计算与数据转换，所有计算在当前浏览器完成。</p>'+toolCards();right('工具列表',tools.map(t=>'<a href="#tool/'+t[0]+'">'+t[1]+'</a>').join(''))}
-function toolPage(id){let t=tools.find(t=>t[0]===id);if(!t)return toolsPage();let fields='',calculate,notes='';const v=id=>Number($('#'+id).value), val=id=>$('#'+id).value, fmt=x=>Number(x.toPrecision(8)).toLocaleString('en-US',{maximumFractionDigits:12});const requirePositive=(...a)=>{if(a.some(n=>!Number.isFinite(n)||n<=0))throw Error('请输入有效的正数。')};
+function toolPage(id){if(id==='cmis')return tracePage();let t=tools.find(t=>t[0]===id);if(!t)return toolsPage();let fields='',calculate,notes='';const v=id=>Number($('#'+id).value), val=id=>$('#'+id).value, fmt=x=>Number(x.toPrecision(8)).toLocaleString('en-US',{maximumFractionDigits:12});const requirePositive=(...a)=>{if(a.some(n=>!Number.isFinite(n)||n<=0))throw Error('请输入有效的正数。')};
 switch(id){
 case'adc':fields=field('clock','ADC 时钟 (MHz)',20)+field('cycles','采样周期 (cycles)',55.5)+field('minimum','规定最小时间 (μs)',3)+field('bits','ADC 分辨率 (bit)',12)+field('r','总等效电阻 (Ω)',10000)+field('c','采样电容 (pF)',5);calculate=()=>{let [f,n,m,b,r,c]=['clock','cycles','minimum','bits','r','c'].map(v);requirePositive(f,n,m,b,r,c);let ts=n/f,rc=(b+1)*Math.log(2)*r*c*1e-6,req=Math.max(rc,m);return [fmt(ts)+' μs','RC 建立时间 '+fmt(rc)+' μs；至少需要 '+Math.ceil(req*f)+' cycles。',ts>=req?'当前采样时间满足输入的约束。':'当前采样时间不足，请选择更高的采样档位。']};notes='以满量程阶跃及半 LSB 误差为假设；实际参数以 MCU 手册为准。';break;
 case'power':fields=select('mode','转换方向',[['dbm','dBm → mW'],['mw','mW → dBm']])+field('number','输入值',0);calculate=()=>{let x=v('number');if(val('mode')==='dbm')return[fmt(10**(x/10))+' mW','P(mW) = 10^(dBm / 10)'];requirePositive(x);return[fmt(10*Math.log10(x))+' dBm','P(dBm) = 10 log₁₀(P(mW))']};break;
